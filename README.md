@@ -52,6 +52,24 @@ An Epub Viewer on Windows. Using C#, CEFSharp.
 - `TranslateSelection, true` 可改成選字即翻譯（此時不自動查字典）。
 - `TranslateSystem` 與 `TranslateUserTemplate` 可自訂提示詞；`{text}` 會替換成選取文字。
 - Sakura 模型輸出以簡體中文為主。
+
+## Requirements
++ Windows 10 or newer (Chromium 158 requirement; no Windows 7/8/8.1 support).
++ [.NET Framework 4.8.1](https://dotnet.microsoft.com/en-us/download/dotnet-framework/net481) (pre-installed on Windows 11; Windows 10 users may need to install it once).
++ [Visual C++ 2022 Redistributable (x64)](https://aka.ms/vs/17/release/vc_redist.x64.exe) matching the build architecture.
+
+## Build
+The project is an SDK-style project using `PackageReference` (no `packages.config`); NuGet restore happens automatically.
+
+```
+dotnet build AeroEpubViewer.sln -c Release -p:Platform=x64
+```
+`compile.bat` does the same thing and falls back to MSBuild when the .NET SDK is not installed. `package-release.ps1` builds and packs the release zip (used as-is by the GitHub Actions workflow, which restores with `dotnet restore`).
+
+The default `dotnet build` (AnyCPU) also works: native CEF binaries are placed in `x86\`, `x64\` and `arm64\` sub-folders and resolved at runtime.
+
+Current dependencies: CefSharp 158.0.70 (Chromium 158), SharpCompress 1.0.0, System.Resources.Extensions 10.0.16. Book content keeps being served through the custom `aeroepub://` scheme (`AeroEpubSchemeHandlerFactory`), now registered as a standard/secure/CORS-enabled scheme.
+
 ## 开发计划
 
 见[to-do.md](https://github.com/Aeroblast/AeroEpubViewer/blob/master/to-do.md)

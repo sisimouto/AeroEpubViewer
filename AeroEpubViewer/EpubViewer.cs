@@ -30,7 +30,9 @@ namespace AeroEpubViewer
             this.Text = string.Format("AeroEpubViewer - {0}", Program.epub.title);
             this.BackColor = ThemeColor();
             chromium = new ChromiumWebBrowser("aeroepub://domain/viewer/viewer.html");
-            chromium.BrowserSettings.WebSecurity = CefState.Disabled;
+            // WebSecurity was removed in newer CefSharp; same-origin access between
+            // viewer/book/app resources is guaranteed by registering the aeroepub
+            // scheme as standard + secure in Program.ReadBook instead.
             chromium.BrowserSettings.BackgroundColor = ThemeBackgroundColor();
             Controls.Add(chromium);
             chromium.Dock = DockStyle.Fill;

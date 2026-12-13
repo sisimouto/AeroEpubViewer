@@ -27,6 +27,11 @@ namespace AeroEpubViewer
             try
             {
 #endif
+                // Lets AnyCPU builds resolve CefSharp.Core.Runtime.dll from the
+                // x86/x64/arm64 sub-folders (no-op for x86/x64 builds, where the
+                // assembly is copied next to the exe and found by default probing).
+                CefRuntime.SubscribeAnyCpuAssemblyResolver();
+
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
 
@@ -151,14 +156,21 @@ namespace AeroEpubViewer
             if (epub.language != "")
                 settings.Locale = Util.TrimLanguageCode(epub.language);
 
+            // CefSharp 158 no longer exposes BrowserSettings.WebSecurity, so the custom
+            // scheme is registered as a standard + secure + CORS-enabled scheme instead.
+            // This keeps viewer/book/app requests same-origin (aeroepub://domain/...),
+            // which is what the old "disable web security" workaround used to guarantee.
             settings.RegisterScheme(new CefCustomScheme
             {
-                SchemeName = "aeroepub",
+                SchemeName = AeroEpubSchemeHandlerFactory.SchemeName,
+                IsStandard = true,
+                IsSecure = true,
+                IsCorsEnabled = true,
+                IsFetchEnabled = true,
                 SchemeHandlerFactory = new AeroEpubSchemeHandlerFactory()
             });
             settings.CachePath = cachePath;
             Cef.Initialize(settings);
-            Cef.EnableHighDPISupport();
             ReadingState.Load(epub.path, epub.spine.Count(i => i.linear), out ResizeManage.index, out ResizeManage.percent);
             Application.Run(new EpubViewer());
         }
