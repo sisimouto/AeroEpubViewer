@@ -59,6 +59,28 @@ loads (custom `aeroepub://` scheme) unchanged. Applied on top of branch
 * `dotnet build` without a platform (AnyCPU) also works and produces an exe with
   natives in `x86\`/`x64\`/`arm64\` sub-folders.
 
+### CI fix: NETSDK1047 "assets file doesn't have a target for 'net481/win-x64'"
+
+On Windows the .NET SDK auto-infers a RuntimeIdentifier for .NET Framework exes
+from the PlatformTarget (`Microsoft.NET.RuntimeIdentifierInference.targets`:
+`PlatformTarget=x64` → `RuntimeIdentifier=win-x64`, `x86` → `win-x86`). The
+inference only runs on Windows, so the same build passes on Linux but failed on
+the Windows CI runner: restore ran without a platform (AnyCPU → no RID →
+assets contained only the plain `net481` target), then MSBuild built with
+`/p:Platform=x64`, inferred `RuntimeIdentifier=win-x64` and required a
+`net481/win-x64` target in `project.assets.json` → `NETSDK1047`.
+
+Fix in the csproj (works for every restore/build platform combination):
+
+* `<RuntimeIdentifiers>win-x86;win-x64;win-arm64</RuntimeIdentifiers>` — restore
+  now always generates assets for all RIDs the Windows inference can pick, so
+  any platform-less restore followed by an x86/x64 build succeeds.
+* `<AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>`
+  — pins the classic output layout (`bin\$(Platform)\$(Configuration)\`) even when
+  someone builds explicitly with `-r win-x64`, which `package-release.ps1`,
+  `compile.bat` and the CI packaging step depend on. (A RID from platform-target
+  inference doesn't append to the path by default, but an explicit `-r` would.)
+
 ## Runtime requirements after the upgrade
 
 * Windows 10 or newer (Chromium 158 does not support Windows 7/8/8.1).

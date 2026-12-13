@@ -18,6 +18,11 @@
     <!-- CefSharp's build targets require an explicit PlatformTarget
          (SDK-style projects set it too late, see https://github.com/dotnet/sdk/issues/1560). -->
     <Platforms>x64;x86;AnyCPU</Platforms>
+    <!-- On Windows the .NET SDK infers RuntimeIdentifier=win-x64/win-x86 from
+         PlatformTarget for .NET Framework exes (RuntimeIdentifierInference.targets),
+         e.g. when CI builds with /p:Platform=x64. Restore must therefore generate
+         those RID targets too, otherwise the build fails with NETSDK1047. -->
+    <RuntimeIdentifiers>win-x86;win-x64;win-arm64</RuntimeIdentifiers>
     <!-- AnyCPU is supported through CefRuntime.SubscribeAnyCpuAssemblyResolver()
          called at startup; see https://github.com/cefsharp/CefSharp/issues/1714. -->
     <CefSharpAnyCpuSupport>true</CefSharpAnyCpuSupport>
@@ -27,6 +32,9 @@
     <PlatformTarget Condition="'$(Platform)' == 'AnyCPU'">AnyCPU</PlatformTarget>
     <!-- Keep the classic output layout so compile.bat / package-release.ps1 / CI paths stay valid. -->
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <!-- Never append a RuntimeIdentifier to the output path either (an explicit
+         -r win-x64 build would otherwise land in bin\x64\Release\win-x64\). -->
+    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
     <OutputPath Condition="'$(Platform)' != 'AnyCPU'">bin\$(Platform)\$(Configuration)\</OutputPath>
     <OutputPath Condition="'$(Platform)' == 'AnyCPU'">bin\$(Configuration)\</OutputPath>
   </PropertyGroup>
