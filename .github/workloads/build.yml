@@ -1,0 +1,65 @@
+name: build
+ 
+on:
+  push:
+    branches: [master, 'sisimouto-patch-*']
+    tags: ['v*']
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+ 
+permissions:
+  contents: read
+ 
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+ 
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+ 
+      - name: Restore NuGet packages
+        run: nuget restore AeroEpubViewer.sln -NonInteractive
+ 
+      - name: Build and package
+        run: |
+          $version = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME }
+                     else { "ci-$($env:GITHUB_RUN_NUMBER)-$($env:GITHUB_SHA.Substring(0,7))" }
+          ./package-release.ps1 -Version $version
+          # robocopy inside the script leaves exit code 1 on success
+          exit 0
+ 
+      # archive: false = upload the zip as is (no zip inside zip)
+      - uses: actions/upload-artifact@v7
+        with:
+          path: dist/*.zip
+          archive: false
+          if-no-files-found: error
+          retention-days: 14
+ 
+  #release:
+  #  if: github.event_name == 'push' && github.ref_type == 'tag'
+  #  needs: build
+  #  runs-on: ubuntu-latest
+  #  permissions:
+  #    contents: write
+  #  steps:
+  #    - uses: actions/download-artifact@v8
+  #      with:
+  #        path: dist
+ 
+  #    - name: Create GitHub Release
+  #      env:
+  #        GH_TOKEN: ${{ github.token }}
+  #        GH_REPO: ${{ github.repository }}
+  #        TAG: ${{ github.ref_name }}
+  #      run: |
+  #        mapfile -t files < <(find dist -type f -name '*.zip')
+  #        gh release create "$TAG" "${files[@]}" --title "$TAG" --generate-notes --verify-tag
+ 
