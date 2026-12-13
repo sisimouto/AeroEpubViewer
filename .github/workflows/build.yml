@@ -25,8 +25,8 @@ jobs:
           persist-credentials: false
  
       - name: Restore NuGet packages
-        run: nuget restore AeroEpubViewer.sln -NonInteractive
- 
+        run: dotnet restore AeroEpubViewer.sln
+
       - name: Build and package
         run: |
           $version = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME }
