@@ -343,6 +343,9 @@ namespace AeroEpubViewer
                             case "pos":
                                 ResizeManage.SetPara(args);
                                 return ResourceHandler.FromString("OK");
+                            case "progress":
+                                SaveProgress(args);
+                                return ResourceHandler.FromString("OK");
                             case "bookfontsize":
                                 UserSettings.bookFontSize = int.Parse(args[1]);
                                 UserSettings.WriteSettings();
@@ -459,6 +462,18 @@ namespace AeroEpubViewer
 
             }
             return null;
+        }
+
+        // progress/{bookGen}/{spine index}/{-位置}/{章長}
+        static void SaveProgress(string[] args)
+        {
+            int gen, index, pos, length;
+            if (args.Length != 5 || !int.TryParse(args[1], out gen) || !int.TryParse(args[2], out index)
+                || !int.TryParse(args[3], out pos) || !int.TryParse(args[4], out length) || length <= 0) return;
+            var book = Program.epub;
+            // 換書途中舊頁面送來的位置要丟掉。
+            if (book == null || gen != EpubViewer.bookGen) return;
+            ReadingState.Save(book.path, index, Math.Max(0f, -(pos / (float)length)));
         }
 
         // 只產生不含 query 的絕對網址；theme 與 cache-busting 參數統一由

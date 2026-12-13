@@ -50,24 +50,25 @@ namespace AeroEpubViewer
 
             ResizeEnd += (e, arg) =>
             {
-                if (Size.Equals(ResizeManage.lastSize)) return;
+                if (!chromium.IsBrowserInitialized || Size.Equals(ResizeManage.lastSize)) return;
                 chromium.Reload(true); chromium.LoadingStateChanged += SendDataWhenLoad;
                 ResizeManage.lastSize = Size;
             };
             Resize += (e, arg) =>
             {
-                if (WindowState == FormWindowState.Maximized)
+                if (WindowState == FormWindowState.Maximized && chromium.IsBrowserInitialized)
                 {
                     chromium.Reload(true); chromium.LoadingStateChanged += SendDataWhenLoad;
                     ResizeManage.lastSize = Size;
                 }
             };
+            FormClosing += (e, arg) => ReadingState.SaveWindow(this);
         }
         static Color ThemeColor()
         {
             switch (UserSettings.theme)
             {
-                case "dark": return Color.Black;
+                case "dark": return Color.FromArgb(255, 0x22, 0x22, 0x22);
                 case "warm":
                     string hex = UserSettings.warmColor;
                     if (!string.IsNullOrEmpty(hex) && hex[0] == '#') hex = hex.Substring(1);
@@ -143,7 +144,7 @@ namespace AeroEpubViewer
             }
             if (lengthDataCmd.Length == 0) throw new Exception("Spine is empty.");
             lengthDataCmd = $"LoadScrollBar([{ lengthDataCmd.Substring(1)}],{new TocManager().GetPlainStructJSON()});";
-            initCmd = string.Format("Init([{0}],{1},{2},\"\",[{3}]);", initCmd.Substring(1), ResizeManage.index, ResizeManage.percent, spreadDataCmd.Substring(1));
+            initCmd = string.Format("Init([{0}],{1},{2},\"\",[{3}]);", initCmd.Substring(1), ResizeManage.index, ResizeManage.percent.ToString(System.Globalization.CultureInfo.InvariantCulture), spreadDataCmd.Substring(1));
             chromium.ExecuteScriptAsync(userDataCmd + lengthDataCmd + initCmd);
 
             if (Program.epub.toc != null)
@@ -208,6 +209,7 @@ namespace AeroEpubViewer
             this.Icon = ((System.Drawing.Icon)(resources.GetObject("$this.Icon")));
             this.Name = "EpubViewer";
             this.ResumeLayout(false);
+            ReadingState.RestoreWindow(this);
             ResizeManage.lastSize = Size;
 
         }
@@ -305,8 +307,7 @@ namespace AeroEpubViewer
                         SearchService.Stop();
                         Program.epub = book;
                         bookGen++;
-                        ResizeManage.index = "0";
-                        ResizeManage.percent = 0;
+                        ReadingState.Load(book.path, book.spine.Count(i => i.linear), out ResizeManage.index, out ResizeManage.percent);
                         AeroEpubSchemeHandlerFactory.ResetBookState();
                         HtmlHack.LoadUser();
                         try

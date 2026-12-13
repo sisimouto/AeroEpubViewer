@@ -216,3 +216,13 @@ var PrepareResize = function () {
     xhttp.send();
 };
 window.addEventListener("resize", PrepareResize);
+
+// 閱讀位置有變動就回報給程式存檔，下次啟動時續讀。
+var lastProgress = "";
+setInterval(function () {
+    if (typeof currentFrame === "undefined" || !currentFrame || document.bookGen === undefined) return;
+    let progress = "/" + document.bookGen + GetBookPos();
+    if (progress === lastProgress) return;
+    lastProgress = progress;
+    AppCall("aeroepub://domain/app/progress" + progress);
+}, 500);

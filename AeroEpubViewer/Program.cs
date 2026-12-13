@@ -159,6 +159,7 @@ namespace AeroEpubViewer
             settings.CachePath = cachePath;
             Cef.Initialize(settings);
             Cef.EnableHighDPISupport();
+            ReadingState.Load(epub.path, epub.spine.Count(i => i.linear), out ResizeManage.index, out ResizeManage.percent);
             Application.Run(new EpubViewer());
         }
         public static void ShowEpubError(string bookPath, string detail)

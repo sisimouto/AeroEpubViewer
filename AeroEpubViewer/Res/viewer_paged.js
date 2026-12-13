@@ -846,7 +846,7 @@ function EnsurePageMask() {
 }
 
 function ThemeMaskColor() {
-    if (document.theme && document.theme.name === "dark") return "#000";
+    if (document.theme && document.theme.name === "dark") return "#222222";
     if (document.theme && document.theme.name === "warm") return (document.userSettings && document.userSettings.warmColor) || "#ffe6a0";
     return "#fff";
 }
