@@ -66,7 +66,7 @@ dotnet build AeroEpubViewer.sln -c Release -p:Platform=x64
 ```
 `compile.bat` does the same thing and falls back to MSBuild when the .NET SDK is not installed. `package-release.ps1` builds and packs the release zip (used as-is by the GitHub Actions workflow, which restores with `dotnet restore`).
 
-The default `dotnet build` (AnyCPU) also works: native CEF binaries are placed in `x86\`, `x64\` and `arm64\` sub-folders and resolved at runtime.
+The default `dotnet build` (AnyCPU) also works: native CEF binaries stay in the `runtimes\win-{x86,x64,arm64}\native\` sub-folders and are found at startup through a PATH bootstrap in `Program.Main` (`EnablePortableCefRuntimeResolution`). Prefer the platform builds for release zips — they put all CEF binaries next to the exe, which is what `package-release.ps1` ships.
 
 The project targets `net11.0-windows`. Current dependencies: CefSharp.WinForms.NETCore 158.0.70 (Chromium 158), SharpCompress 1.0.0, System.Configuration.ConfigurationManager 11.0.1, System.Resources.Extensions 11.0.1. Book content keeps being served through the custom `aeroepub://` scheme (`AeroEpubSchemeHandlerFactory`), registered as a standard/secure/CORS-enabled scheme.
 

@@ -11,6 +11,10 @@
     <UseWPF>true</UseWPF>
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
     <Deterministic>true</Deterministic>
+    <!-- NU1504: in portable (AnyCPU, no RuntimeIdentifier) builds CefSharp's own build
+         targets also add PackageReference items for chromiumembeddedframework.runtime.win-*
+         (same versions as ours below), which triggers a benign duplicate warning. -->
+    <NoWarn>$(NoWarn);NU1504</NoWarn>
     <ApplicationIcon>icon.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- Required by the SDK to compile .resx files that contain binary data (form icon). -->
@@ -18,11 +22,20 @@
     <!-- CefSharp's build targets require an explicit PlatformTarget
          (SDK-style projects set it too late, see https://github.com/dotnet/sdk/issues/1560). -->
     <Platforms>x64;x86;AnyCPU</Platforms>
-    <!-- CefSharp native binaries ship per-RID; restore must generate all RID targets,
-         so a platform-less restore followed by an x86/x64 build succeeds (see UPGRADE-NOTES.md). -->
+    <!-- x64/x86 builds set a RuntimeIdentifier so the CEF runtime (libcef.dll and
+         friends, resolved through the NuGet RID graph: chromiumembeddedframework.runtime
+         -> chromiumembeddedframework.runtime.win-<arch> via the package's runtime.json)
+         is copied NEXT TO THE EXE. Without a RID (portable AnyCPU build) that graph
+         never materializes and libcef.dll would be missing entirely; CefSharp.Core.Runtime.dll
+         statically imports libcef.dll, which the OS loader then cannot find —
+         see UPGRADE-NOTES.md ("Could not load ... CefSharp.Core.Runtime.dll"). -->
+    <RuntimeIdentifier Condition="'$(Platform)' == 'x64'">win-x64</RuntimeIdentifier>
+    <RuntimeIdentifier Condition="'$(Platform)' == 'x86'">win-x86</RuntimeIdentifier>
+    <!-- Restore must still generate assets for all RIDs so a platform-less restore
+         (CI) followed by an x86/x64 build succeeds, same as before (NETSDK1047). -->
     <RuntimeIdentifiers>win-x86;win-x64;win-arm64</RuntimeIdentifiers>
-    <!-- AnyCPU is supported through CefRuntime.SubscribeAnyCpuAssemblyResolver()
-         called at startup; see https://github.com/cefsharp/CefSharp/issues/1714. -->
+    <!-- AnyCPU support: natives stay in runtimes\<rid>\native\ and are found at runtime
+         through the PATH bootstrap in Program.Main; see https://github.com/cefsharp/CefSharp/issues/1714. -->
     <CefSharpAnyCpuSupport>true</CefSharpAnyCpuSupport>
     <Prefer32Bit>false</Prefer32Bit>
     <PlatformTarget Condition="'$(Platform)' == 'x64'">x64</PlatformTarget>
@@ -43,6 +56,15 @@
          Chromium 158), which pulls in CefSharp.Common.NETCore transitively. -->
     <PackageReference Include="CefSharp.WinForms.NETCore" Version="158.0.70" />
     <PackageReference Include="SharpCompress" Version="1.0.0" />
+    <!-- The CEF runtime packages are normally resolved from CefSharp through the
+         NuGet RID graph (chromiumembeddedframework.runtime / runtime.json), which only
+         materializes when a RuntimeIdentifier is set. Reference them per
+         architecture explicitly so the platform-less AnyCPU build also copies the
+         natives (into runtimes\<rid>\native\); RID-specific builds get them next to
+         the exe. Keep this version in sync with CefSharp's bundled CEF version. -->
+    <PackageReference Include="chromiumembeddedframework.runtime.win-x64" Version="158.0.7" />
+    <PackageReference Include="chromiumembeddedframework.runtime.win-x86" Version="158.0.7" />
+    <PackageReference Include="chromiumembeddedframework.runtime.win-arm64" Version="158.0.7" />
     <!-- Properties/Settings.Designer.cs (ApplicationSettingsBase) needs System.Configuration on modern .NET. -->
     <PackageReference Include="System.Configuration.ConfigurationManager" Version="11.0.1" />
     <PackageReference Include="System.Resources.Extensions" Version="11.0.1" />

@@ -32,10 +32,9 @@ namespace AeroEpubViewer
                 // 會解碼失敗或亂碼（.NET Framework 不需要這行，現代 .NET 必須）。
                 System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
 
-                // AnyCPU 不需要再註冊解析器：.NET 版的 CefSharp（*.NETCore 套件）改用 NuGet
-                // 的 runtimes/<rid>/lib 佈局 + Ijwhost.dll，RuntimeIdentifier 由 .NET 本身解析；
-                // CefRuntime.SubscribeAnyCpuAssemblyResolver() 是 .NET Framework 版專用的 API，
-                // 在 .NET 版套件中已不存在。
+                // 讓 portable（AnyCPU）佈局找得到 libcef.dll 等原生檔案（見方法說明）。
+                EnablePortableCefRuntimeResolution();
+
                 // .NET 版 WinForms 的 DPI 感知設定（取代舊 manifest 裡的 <dpiAware>true</dpiAware>，
                 // 必須在任何視窗建立前呼叫）。
                 Application.SetHighDpiMode(HighDpiMode.SystemAware);
@@ -78,6 +77,33 @@ namespace AeroEpubViewer
             }
 #endif
         }
+        /// <summary>
+        /// RID-specific（x64/x86）build 的原生檔案都在 exe 旁邊，這裡直接返回。
+        /// Portable（AnyCPU、無 RuntimeIdentifier）build 的 libcef.dll 等在
+        /// runtimes\&lt;rid&gt;\native\，而 CefSharp.Core.Runtime.dll 以靜態匯入引用
+        /// libcef.dll——OS loader 只搜尋 dll 同目錄、系統目錄與 PATH，不看 deps.json，
+        /// 所以必須在 CefSharp 初始化前把該資料夾加進 PATH，否則會
+        /// FileNotFoundException（Could not load ... CefSharp.Core.Runtime.dll）。
+        /// </summary>
+        static void EnablePortableCefRuntimeResolution()
+        {
+            string runtimesDir = Path.Combine(AppContext.BaseDirectory, "runtimes");
+            if (!Directory.Exists(runtimesDir)) return;
+
+            string rid = System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture ==
+                System.Runtime.InteropServices.Architecture.X86 ? "win-x86"
+                : System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture ==
+                System.Runtime.InteropServices.Architecture.Arm64 ? "win-arm64"
+                : "win-x64";
+            string nativeDir = Path.Combine(runtimesDir, rid, "native");
+            if (Directory.Exists(nativeDir))
+            {
+                // 也會被 CefSharp.BrowserSubprocess.exe（子行程）繼承。
+                Environment.SetEnvironmentVariable("PATH",
+                    nativeDir + Path.PathSeparator + (Environment.GetEnvironmentVariable("PATH") ?? ""));
+            }
+        }
+
         public static EpubFile OpenEpubFile(string bookPath)
         {
             return ImageArchive.IsArchive(bookPath) ? ImageArchive.Open(bookPath) : new EpubFile(bookPath);

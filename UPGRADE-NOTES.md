@@ -66,12 +66,61 @@ literally titled "CefSharp for .NET Framework" and they contain just
 8. `System.Speech`, `System.Deployment`, `Microsoft.CSharp` and the rest of the
    old reference list were verified unused and simply dropped.
 
+## Runtime fix: "Could not load ... CefSharp.Core.Runtime.dll"
+
+The first net11.0 build compiled cleanly but failed at startup with
+`System.IO.FileNotFoundException: Could not load file or assembly
+'...\runtimes\win-x64\lib\net6.0\CefSharp.Core.Runtime.dll'. The specified module
+could not be found.` Root cause (verified against the package contents):
+
+* `CefSharp.Core.Runtime.dll` is a mixed-mode (C++/CLI) assembly that
+  **statically imports** `libcef.dll` (PE import table also lists `Ijwhost.dll`,
+  `MSVCP140.dll`, `VCRUNTIME140*.dll`).
+* The CEF runtime packages ship their natives only through the NuGet RID graph
+  (`chromiumembeddedframework.runtime` maps RIDs to the per-architecture
+  `chromiumembeddedframework.runtime.win-*` packages via its `runtime.json`).
+  Without a `RuntimeIdentifier` that graph never materializes, so a platform-less
+  (AnyCPU/portable) build **copies no `libcef.dll` at all** — and even where files
+  exist, the OS loader (unlike the .NET host) never searches `runtimes\<rid>\`
+  folders; it only checks the DLL's own directory, the app directory, system
+  directories and `PATH`.
+
+Fix (three parts, all in this repo):
+
+1. `Platform=x64`/`x86` builds set `RuntimeIdentifier=win-x64`/`win-x86`, so
+   NuGet copies the whole CEF runtime **next to the exe** — the classic flat
+   layout; all static imports resolve.
+2. The per-architecture `chromiumembeddedframework.runtime.win-*` packages are
+   referenced explicitly so the portable AnyCPU build also copies the natives
+   into `runtimes\<rid>\native\` (keep the version in sync with CefSharp's CEF
+   version).
+3. `Program.EnablePortableCefRuntimeResolution()` prepends
+   `runtimes\<rid>\native\` to `PATH` before CefSharp initializes (the OS loader
+   searches PATH last, and the variable is inherited by the
+   `CefSharp.BrowserSubprocess.exe` child process). It is a no-op for the flat
+   RID-specific layouts, which simply have no `runtimes\` folder.
+
+Note for deployment: this error can also appear on machines without the
+Visual C++ 2022 Redistributable (`VCRUNTIME140.dll` etc. are static imports of
+`CefSharp.Core.Runtime.dll` as well) — installing
+https://aka.ms/vs/17/release/vc_redist.x64.exe is a documented requirement.
+
 ## Build changes
 
 * `TargetFramework=net11.0-windows`, `UseWindowsForms` + `UseWPF`; output layout
-  is unchanged (`bin\<Platform>\<Configuration>\AeroEpubViewer.exe` plus a
-  `runtimes\win-{x86,x64,arm64}` folder — the portable layout of the CefSharp
-  `*.NETCore` packages, resolved via `AeroEpubViewer.deps.json`).
+  is unchanged (`bin\<Platform>\<Configuration>\AeroEpubViewer.exe` with all CEF
+  binaries next to the exe — see the Runtime fix below).
+* `Platform=x64`/`x86` builds now set `RuntimeIdentifier` (`win-x64`/`win-x86`)
+  in the csproj, so NuGet copies the CEF runtime (`libcef.dll`, `chrome_elf.dll`,
+  `icudtl.dat`, `vk_swiftshader.dll`, `locales\`, `CefSharp.BrowserSubprocess.*`,
+  `Ijwhost.dll`, …) **next to the exe**, exactly like the old .NET Framework
+  packages did. `AppendRuntimeIdentifierToOutputPath=false` keeps the classic
+  `bin\<Platform>\<Configuration>\` output path.
+* The three `chromiumembeddedframework.runtime.win-{x86,x64,arm64}` packages are
+  referenced explicitly (the `RuntimeIdentifiers` list remains for the
+  platform-less restore → RID build flow / NETSDK1047). In portable (AnyCPU)
+  builds `NoWarn NU1504` silences the duplicate-reference warning raised because
+  CefSharp's own build targets add the same references.
 * Requires the **.NET SDK 11** to build (`compile.bat` already preferred
   `dotnet build`). `package-release.ps1` now also prefers `dotnet build` and only
   falls back to VS MSBuild, since VS 2022's MSBuild cannot build `net11.0-*`
