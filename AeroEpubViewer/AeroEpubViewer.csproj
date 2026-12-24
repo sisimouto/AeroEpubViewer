@@ -1,0 +1,57 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net11.0-windows</TargetFramework>
+    <RootNamespace>AeroEpubViewer</RootNamespace>
+    <AssemblyName>AeroEpubViewer</AssemblyName>
+    <!-- WinForms for the shell (System.Windows.Forms / System.Drawing) and WPF for
+         ImageHack's System.Windows.Media.Imaging decoders (BitmapDecoder etc.). -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <UseWPF>true</UseWPF>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <Deterministic>true</Deterministic>
+    <ApplicationIcon>icon.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- Required by the SDK to compile .resx files that contain binary data (form icon). -->
+    <GenerateResourceUsePreserializedResources>true</GenerateResourceUsePreserializedResources>
+    <!-- CefSharp's build targets require an explicit PlatformTarget
+         (SDK-style projects set it too late, see https://github.com/dotnet/sdk/issues/1560). -->
+    <Platforms>x64;x86;AnyCPU</Platforms>
+    <!-- CefSharp native binaries ship per-RID; restore must generate all RID targets,
+         so a platform-less restore followed by an x86/x64 build succeeds (see UPGRADE-NOTES.md). -->
+    <RuntimeIdentifiers>win-x86;win-x64;win-arm64</RuntimeIdentifiers>
+    <!-- AnyCPU is supported through CefRuntime.SubscribeAnyCpuAssemblyResolver()
+         called at startup; see https://github.com/cefsharp/CefSharp/issues/1714. -->
+    <CefSharpAnyCpuSupport>true</CefSharpAnyCpuSupport>
+    <Prefer32Bit>false</Prefer32Bit>
+    <PlatformTarget Condition="'$(Platform)' == 'x64'">x64</PlatformTarget>
+    <PlatformTarget Condition="'$(Platform)' == 'x86'">x86</PlatformTarget>
+    <PlatformTarget Condition="'$(Platform)' == 'AnyCPU'">AnyCPU</PlatformTarget>
+    <!-- Keep the classic output layout so compile.bat / package-release.ps1 / CI paths stay valid. -->
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <!-- Never append a RuntimeIdentifier to the output path either (an explicit
+         -r win-x64 build would otherwise land in bin\x64\Release\win-x64\). -->
+    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+    <OutputPath Condition="'$(Platform)' != 'AnyCPU'">bin\$(Platform)\$(Configuration)\</OutputPath>
+    <OutputPath Condition="'$(Platform)' == 'AnyCPU'">bin\$(Configuration)\</OutputPath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The plain CefSharp.* packages only ship .NET Framework 4.6.2 assets;
+         on modern .NET use the *.NETCore package family (same version/API,
+         Chromium 158), which pulls in CefSharp.Common.NETCore transitively. -->
+    <PackageReference Include="CefSharp.WinForms.NETCore" Version="158.0.70" />
+    <PackageReference Include="SharpCompress" Version="1.0.0" />
+    <!-- Properties/Settings.Designer.cs (ApplicationSettingsBase) needs System.Configuration on modern .NET. -->
+    <PackageReference Include="System.Configuration.ConfigurationManager" Version="11.0.1" />
+    <PackageReference Include="System.Resources.Extensions" Version="11.0.1" />
+  </ItemGroup>
+
+  <!-- Viewer resources are embedded with the names AeroEpubViewer.Res.* and served
+       through the aeroepub:// scheme by AeroEpubSchemeHandlerFactory. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Res/**/*.*" />
+  </ItemGroup>
+
+</Project>

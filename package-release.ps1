@@ -17,20 +17,29 @@ if ([string]::IsNullOrWhiteSpace($Version)) {
 }
 $zipPath = Join-Path $distDir ("AeroEpubViewer-{0}-win-{1}.zip" -f $Version, $Platform)
 
-$msbuild = "C:\Program Files\Microsoft Visual Studio\18\Community\MSBuild\Current\Bin\MSBuild.exe"
-if (-not (Test-Path -LiteralPath $msbuild)) {
-    $vswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
-    if (Test-Path -LiteralPath $vswhere) {
-        $found = & $vswhere -latest -products * -requires Microsoft.Component.MSBuild -find "MSBuild\**\Bin\MSBuild.exe" | Select-Object -First 1
-        if ($found) { $msbuild = $found }
+# Prefer the .NET SDK (dotnet build), like compile.bat; fall back to VS MSBuild.
+# VS MSBuild can only build net11.0-windows when its bundled .NET SDK is new
+# enough, while dotnet build works with any installed .NET 11 SDK.
+$dotnet = Get-Command dotnet -ErrorAction SilentlyContinue
+if ($dotnet) {
+    Write-Host "Building $Configuration|$Platform with the .NET SDK ..."
+    & dotnet build $solution "-c:$Configuration" "-p:Platform=$Platform"
+} else {
+    $msbuild = "C:\Program Files\Microsoft Visual Studio\18\Community\MSBuild\Current\Bin\MSBuild.exe"
+    if (-not (Test-Path -LiteralPath $msbuild)) {
+        $vswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
+        if (Test-Path -LiteralPath $vswhere) {
+            $found = & $vswhere -latest -products * -requires Microsoft.Component.MSBuild -find "MSBuild\**\Bin\MSBuild.exe" | Select-Object -First 1
+            if ($found) { $msbuild = $found }
+        }
     }
-}
-if (-not (Test-Path -LiteralPath $msbuild)) {
-    throw "MSBuild not found."
-}
+    if (-not (Test-Path -LiteralPath $msbuild)) {
+        throw "Neither dotnet nor MSBuild was found. Install the .NET SDK (https://dotnet.microsoft.com/download) or Visual Studio."
+    }
 
-Write-Host "Building $Configuration|$Platform ..."
-& $msbuild $solution "/p:Platform=$Platform" "/p:Configuration=$Configuration" /v:m
+    Write-Host "Building $Configuration|$Platform with MSBuild: $msbuild ..."
+    & $msbuild $solution "/p:Platform=$Platform" "/p:Configuration=$Configuration" /v:m
+}
 if ($LASTEXITCODE -ne 0) {
     throw "Build failed with exit code $LASTEXITCODE."
 }

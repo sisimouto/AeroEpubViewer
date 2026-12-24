@@ -1,0 +1,105 @@
+﻿<!DOCTYPE html>
+<html lang="en" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+    <meta charset="utf-8" />
+    <title></title>
+    <style>
+        html, body {
+            margin: 0;
+            min-width: 100%;
+            min-height: 100%;
+            width: 100%;
+        }
+
+        img {
+            max-height: 90vh;
+            max-width: 100%;
+            display: block;
+        }
+
+        #context_menu {
+            position: absolute;
+            display: none;
+            width: 200px;
+            border: solid 1px #808080;
+            z-index: 40;
+            background: inherit;
+            padding: 4px 0;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+        }
+
+            #context_menu > div {
+                cursor: pointer;
+                padding: 6px 12px;
+            }
+
+            #context_menu > div:hover {
+                background: rgba(128, 128, 128, 0.25);
+            }
+
+        .item {
+            background: rgba(255,255,255,0.4);
+            padding: 8px;
+            margin: 8px 0;
+            cursor: pointer;
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+            .item > div {
+            }
+
+        .size_msg {
+            display: inline;
+        }
+    </style>
+</head>
+<body>
+    <div id='context_menu'>
+
+    </div>
+    <div><span id="hide_small_label">Hide Small Image</span><input id="hide_small_input" type="checkbox" onchange="ApplyHide()" checked /> </div>
+    <div id="img_list">{0}</div>
+    <script>
+        function Direct(href, selector) {
+            eval("PD.Link('" + href + "','" + selector + "');PD.CloseSpFrame();PD.MenuClose();PD.defaultView.focus()");
+        }
+        const img_list = document.getElementById("img_list");
+        const filterW = 500;
+        const filterH = 500;
+        [].forEach.call(img_list.children, function (item) {
+            let img = item.getElementsByTagName("img")[0];
+            let div = document.createElement("div");
+            div.className = "size_msg";
+            img.parentNode.appendChild(div);
+            function noteSize() {
+                let w = img.naturalWidth;
+                let h = img.naturalHeight;
+                if (!w || !h) return;
+                div.innerHTML = "W:" + w + " H:" + h;
+                if (w < filterW || h < filterH) {
+                    item.setAttribute("small", "");
+                }
+            }
+            img.onload = noteSize;
+            if (img.complete) noteSize();
+        });
+        const hideSmallStyle = document.createElement("style");
+        hideSmallStyle.innerHTML = "[small]{display:none}";
+        const hideSmallInput = document.getElementById("hide_small_input");
+        document.head.appendChild(hideSmallStyle);
+        function ApplyHide() {
+            if (hideSmallInput.checked) {
+                document.head.appendChild(hideSmallStyle);
+            } else {
+                document.head.removeChild(hideSmallStyle);
+            }
+        }
+        try {
+            var lab = document.getElementById("hide_small_label");
+            if (lab && parent.GetStringByName) lab.textContent = parent.GetStringByName("HideSmall");
+        } catch (e) { }
+    </script>
+    <script src="aeroepub://domain/viewer/sp-page.js"></script>
+</body>
+</html>

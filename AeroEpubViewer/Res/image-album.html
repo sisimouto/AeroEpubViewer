@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="utf-8" />
+    <title>畫冊</title>
+    <style>
+        html, body {
+            margin: 0;
+            width: 100%;
+            min-height: 100%;
+        }
+        .head {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 8px 20px 10px;
+            font-size: 18px;
+        }
+        .count { opacity: 0.7; font-size: 16px; }
+        .hint { margin-left: auto; opacity: 0.55; font-size: 14px; }
+        .hide-small-label { font-size: 14px; opacity: 0.85; white-space: nowrap; }
+        body.hide-small [small] { display: none !important; }
+        .wrap {
+            display: flex;
+            flex-wrap: wrap;
+            padding: 8px 12px 24px;
+            align-items: flex-start;
+            align-content: flex-start;
+        }
+        .tile {
+            box-sizing: border-box;
+            flex: 0 0 168px;
+            width: 168px;
+            height: 228px;
+            margin: 4px;
+            padding: 0;
+            border: none;
+            cursor: pointer;
+            background: rgba(31,26,22,0.92);
+            color: #eee;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .tile img {
+            flex: 1 1 0;
+            min-width: 0;
+            min-height: 0;
+            width: calc(100% - 16px);
+            margin: 8px 8px 0;
+            object-fit: contain;
+            pointer-events: none;
+        }
+        .tile .cap {
+            flex: 0 0 auto;
+            font-size: 11px;
+            opacity: 0.72;
+            text-align: center;
+            padding: 4px 8px 8px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .empty {
+            display: none;
+            text-align: center;
+            padding: 20vh 12px;
+            font-size: 16px;
+            opacity: 0.55;
+        }
+        #context_menu {
+            position: absolute;
+            display: none;
+            width: 200px;
+            border: solid;
+            z-index: 50;
+            background: rgba(31,26,22,0.95);
+            color: #eee;
+        }
+        #context_menu > div {
+            cursor: pointer;
+            padding: 8px 12px;
+        }
+        #context_menu > div:hover {
+            background: rgba(255,255,255,0.15);
+        }
+        #lightbox {
+            display: none;
+            position: fixed;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.95);
+            z-index: 40;
+        }
+        #lb_img {
+            position: absolute;
+            left: 0;
+            top: 0;
+            max-width: none;
+            max-height: none;
+        }
+        .lb-bar {
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            height: 52px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 18px;
+            color: #fff;
+            font-size: 14px;
+        }
+        .lb-bar button {
+            cursor: pointer;
+            padding: 6px 14px;
+        }
+        .lb-hint { opacity: 0.7; }
+    </style>
+</head>
+<body class="hide-small">
+    <div id="context_menu"></div>
+    <div class="head">
+        <span id="album_title">挿絵</span>
+        <span class="count" id="album_count"></span>
+        <label class="hide-small-label"><input id="hide_small_input" type="checkbox" onchange="ApplyHide()" checked /> <span id="album_hide_label">Hide Small Image</span></label>
+        <span class="hint" id="album_hint">クリックで拡大　ダブルクリックで本文　Esc で戻る</span>
+    </div>
+    <div class="wrap" id="album_wrap">{0}</div>
+    <div class="empty" id="album_empty">この本には閾値以上の挿絵がありません</div>
+    <div id="lightbox">
+        <img id="lb_img" alt="" />
+        <div class="lb-bar">
+            <span class="lb-hint" id="lb_near">← → 前後</span>
+            <button type="button" id="lb_go" onclick="JumpCurrent()">このページへ</button>
+            <span class="lb-hint" id="lb_back">ダブルクリックで本文　Esc でアルバムへ</span>
+        </div>
+    </div>
+    <script>
+        var PD = parent.document;
+        var items = {1};
+        var idx = 0;
+        var clickTimer = null;
+        var wrap = document.getElementById("album_wrap");
+        var empty = document.getElementById("album_empty");
+        var lightbox = document.getElementById("lightbox");
+        var lbImg = document.getElementById("lb_img");
+        var hideSmallInput = document.getElementById("hide_small_input");
+        var filterW = 500, filterH = 500;
+        function ParentStr(name, fb) {
+            try { if (parent.GetStringByName) return parent.GetStringByName(name); } catch (e) { }
+            return fb || "";
+        }
+        function ApplyAlbumLang() {
+            var map = [
+                ["album_title", "AlbumTitle"],
+                ["album_hide_label", "HideSmall"],
+                ["album_hint", "AlbumHint"],
+                ["album_empty", "AlbumEmpty"],
+                ["lb_near", "Nearby"],
+                ["lb_go", "GoPage"],
+                ["lb_back", "LightboxHint"]
+            ];
+            for (var m = 0; m < map.length; m++) {
+                var el = document.getElementById(map[m][0]);
+                if (el) el.textContent = ParentStr(map[m][1], el.textContent);
+            }
+        }
+        ApplyAlbumLang();
+        function IsHidden(i) {
+            return hideSmallInput.checked && items[i] && items[i].small;
+        }
+        function VisibleCount() {
+            var c = 0;
+            for (var i = 0; i < items.length; i++) if (!IsHidden(i)) c++;
+            return c;
+        }
+        function UpdateCount() {
+            var c = VisibleCount();
+            var suf = ParentStr("AlbumCount", "");
+            var code = "ja";
+            try { code = parent.document.uiLanguage || "ja"; } catch (e) { }
+            var text = "";
+            if (c) text = (code === "ja") ? (c + suf) : (code === "en" ? String(c) : (c + " " + suf));
+            document.getElementById("album_count").textContent = text;
+            var none = items.length === 0 || (hideSmallInput.checked && c === 0);
+            wrap.style.display = none ? "none" : "flex";
+            empty.style.display = none ? "block" : "none";
+        }
+        function ApplyHide() {
+            document.body.className = hideSmallInput.checked ? "hide-small" : "";
+            UpdateCount();
+        }
+        ApplyHide();
+        [].forEach.call(wrap.querySelectorAll(".tile"), function (tile, i) {
+            var img = tile.getElementsByTagName("img")[0];
+            if (!img || !items[i]) return;
+            function noteSize() {
+                var w = img.naturalWidth, h = img.naturalHeight;
+                if (!w || !h) return;
+                if (w < filterW || h < filterH) {
+                    items[i].small = true;
+                    tile.setAttribute("small", "");
+                    UpdateCount();
+                }
+            }
+            img.onload = noteSize;
+            if (img.complete) noteSize();
+            // 為縮圖添加右鍵處理
+            tile.onmouseup = function (e) {
+                if (e.button == 2 && items[i] && items[i].src) {
+                    if (window.ContextMenu) {
+                        ContextMenu(img, e.pageX, e.pageY, window.frameElement);
+                    }
+                }
+            };
+            tile.onclick = function () { TileClick(i); };
+        });
+        UpdateCount();
+        function TileClick(i) {
+            if (clickTimer) {
+                clearTimeout(clickTimer);
+                clickTimer = null;
+                JumpAt(i);
+                return;
+            }
+            clickTimer = setTimeout(function () {
+                clickTimer = null;
+                OpenAt(i);
+            }, 280);
+        }
+        function FitLb() {
+            var nw = lbImg.naturalWidth, nh = lbImg.naturalHeight;
+            var maxW = lightbox.clientWidth || window.innerWidth;
+            var maxH = (lightbox.clientHeight || window.innerHeight) - 52;
+            if (!nw || !nh || maxW < 1 || maxH < 1) return;
+            var s = Math.min(maxW / nw, maxH / nh);
+            var w = Math.max(1, Math.round(nw * s));
+            var h = Math.max(1, Math.round(nh * s));
+            lbImg.style.width = w + "px";
+            lbImg.style.height = h + "px";
+            lbImg.style.left = Math.round((maxW - w) / 2) + "px";
+            lbImg.style.top = Math.round((maxH - h) / 2) + "px";
+        }
+        function OpenAt(i) {
+            if (i < 0 || i >= items.length) return;
+            if (IsHidden(i)) return;
+            idx = i;
+            lbImg.onload = FitLb;
+            lbImg.src = items[i].src;
+            lightbox.style.display = "block";
+            if (lbImg.complete) FitLb();
+        }
+        function CloseLightbox() {
+            lightbox.style.display = "none";
+        }
+        function JumpAt(i) {
+            if (i < 0 || i >= items.length) return;
+            var it = items[i];
+            PD.Link(it.href, it.selector || "");
+            PD.CloseSpFrame();
+            PD.MenuClose();
+            PD.defaultView.focus();
+        }
+        function JumpCurrent() { JumpAt(idx); }
+        function Step(d) {
+            if (lightbox.style.display !== "block") return;
+            var j = idx + d;
+            while (j >= 0 && j < items.length && IsHidden(j)) j += d;
+            OpenAt(j);
+        }
+        var lbCloseTimer = null;
+        function ScheduleAlbumBack() {
+            if (lbCloseTimer) clearTimeout(lbCloseTimer);
+            lbCloseTimer = setTimeout(function () {
+                lbCloseTimer = null;
+                CloseLightbox();
+            }, 280);
+        }
+        lightbox.onclick = function (e) {
+            if (window.TryCloseContextMenu && TryCloseContextMenu()) return;
+            if (e.target.closest && e.target.closest(".lb-bar")) return;
+            var x = e.clientX / (lightbox.clientWidth || 1);
+            var onEmpty = e.target === lightbox;
+            if (onEmpty && x <= 0.2) { Step(-1); return; }
+            if (onEmpty && x >= 0.8) { Step(1); return; }
+            if (e.target === lbImg) { ScheduleAlbumBack(); return; }
+            if (onEmpty) CloseLightbox();
+        };
+        lightbox.onmousemove = function (e) {
+            if (e.target !== lightbox) { lightbox.style.cursor = ""; return; }
+            var x = e.clientX / (lightbox.clientWidth || 1);
+            lightbox.style.cursor = (x <= 0.2 || x >= 0.8) ? "pointer" : "default";
+        };
+        lbImg.ondblclick = function (e) {
+            if (lbCloseTimer) { clearTimeout(lbCloseTimer); lbCloseTimer = null; }
+            if (e.stopPropagation) e.stopPropagation();
+            JumpCurrent();
+        };
+        window.addEventListener("resize", function () {
+            if (lightbox.style.display === "block") FitLb();
+        });
+        // 確保燈箱中的圖片也能觸發右鍵選單
+        lbImg.onmouseup = function (e) {
+            if (e.button == 2 && lbImg.src) {
+                if (window.ContextMenu) {
+                    ContextMenu(lbImg, e.pageX, e.pageY, window.frameElement);
+                }
+            }
+        };
+        document.addEventListener("keydown", function (e) {
+            if (lightbox.style.display === "block") {
+                if (e.key === "Escape") { CloseLightbox(); e.preventDefault(); return; }
+                if (e.key === "ArrowLeft" || e.key === "PageUp") { Step(-1); e.preventDefault(); return; }
+                if (e.key === "ArrowRight" || e.key === "PageDown") { Step(1); e.preventDefault(); return; }
+                if (e.key === "Enter" || e.key === "g" || e.key === "G") { JumpCurrent(); e.preventDefault(); return; }
+            } else if (e.key === "Escape") {
+                PD.CloseSpFrame();
+            }
+        });
+    </script>
+    <script src="aeroepub://domain/viewer/sp-page.js"></script>
+</body>
+</html>
