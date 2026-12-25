@@ -1,6 +1,10 @@
 # AeroEpubViewer
 An Epub Viewer on Windows. Using C#, CEFSharp.
 
+Requires Windows 10 or later (x64), [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) and the Visual C++ 2022 Redistributable.
+
+需要 Windows 10 以上（x64）、.NET 10 Desktop Runtime 與 Visual C++ 2022 Redistributable。
+
 ## Features
 + ```page-progress-direction``` value ```rtl``` (vertical text).
 + EPUB2 ncx table of content / EPUB3 nav toc.
