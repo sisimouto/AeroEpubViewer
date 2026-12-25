@@ -15,7 +15,8 @@ namespace AeroEpubViewer
     {
 
         public static EpubFile epub;
-        public static string cachePath = Path.GetTempPath() + "AEVCache";
+        // 每個行程使用獨立的快取目錄：新版 CEF 不允許多個行程共用同一個 RootCachePath。
+        public static string cachePath = Path.Combine(Path.GetTempPath(), "AEVCache", System.Diagnostics.Process.GetCurrentProcess().Id.ToString());
         public static string BookFilter = "电子书与漫画|*.epub;*.zip;*.cbz;*.rar;*.cbr;*.kfx;*.kfx-zip;*.kfxzip|ePUB电子书(*.epub)|*.epub|Kindle KFX(*.kfx;*.kfx-zip;*.kfxzip)|*.kfx;*.kfx-zip;*.kfxzip|图片压缩档(*.zip;*.cbz;*.rar;*.cbr)|*.zip;*.cbz;*.rar;*.cbr";
         /// <summary>
         /// 应用程序的主入口点。
@@ -156,11 +157,17 @@ namespace AeroEpubViewer
                 SchemeName = "aeroepub",
                 SchemeHandlerFactory = new AeroEpubSchemeHandlerFactory()
             });
+            settings.RootCachePath = cachePath;
             settings.CachePath = cachePath;
-            Cef.Initialize(settings);
-            Cef.EnableHighDPISupport();
+            if (!Cef.Initialize(settings))
+            {
+                MessageBox.Show("瀏覽器元件初始化失敗 (CEF exit code " + Cef.GetExitCode() + ")");
+                return;
+            }
             ReadingState.Load(epub.path, epub.spine.Count(i => i.linear), out ResizeManage.index, out ResizeManage.percent);
             Application.Run(new EpubViewer());
+            // 先關閉 CEF 釋放檔案鎖，之後才能刪除快取目錄。
+            Cef.Shutdown();
         }
         public static void ShowEpubError(string bookPath, string detail)
         {

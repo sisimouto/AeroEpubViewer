@@ -86,17 +86,11 @@
     <Reference Include="WindowsBase" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="cef.redist.x64">
-      <Version>86.0.24</Version>
-    </PackageReference>
-    <PackageReference Include="cef.redist.x86">
-      <Version>86.0.24</Version>
-    </PackageReference>
     <PackageReference Include="CefSharp.Common">
-      <Version>86.0.241</Version>
+      <Version>158.0.70</Version>
     </PackageReference>
     <PackageReference Include="CefSharp.WinForms">
-      <Version>86.0.241</Version>
+      <Version>158.0.70</Version>
     </PackageReference>
     <PackageReference Include="System.IO.Compression">
       <Version>4.3.0</Version>

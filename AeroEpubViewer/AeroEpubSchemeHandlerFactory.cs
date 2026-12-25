@@ -41,7 +41,7 @@ namespace AeroEpubViewer
         }
 
         /// <summary>
-        /// 建立文字資源。CefSharp 86 不接受 0 byte 的內容，會擲回例外並終止行程，
+        /// 建立文字資源。CefSharp 不接受 0 byte 的內容，會擲回例外並終止行程，
         /// 所以空字串一律補上內容，失敗時再退回最小可用資源。
         /// </summary>
         static IResourceHandler TextResource(string text, string mimeType, Encoding encoding = null, bool includePreamble = true)

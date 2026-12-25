@@ -30,15 +30,8 @@ namespace AeroEpubViewer
             this.Text = string.Format("AeroEpubViewer - {0}", Program.epub.title);
             this.BackColor = ThemeColor();
             chromium = new ChromiumWebBrowser("aeroepub://domain/viewer/viewer.html");
-            chromium.BrowserSettings.WebSecurity = CefState.Disabled;
+            // BrowserSettings 必須在瀏覽器建立前設定完畢。
             chromium.BrowserSettings.BackgroundColor = ThemeBackgroundColor();
-            Controls.Add(chromium);
-            chromium.Dock = DockStyle.Fill;
-            chromium.Bounds = new Rectangle(0, 0, ClientSize.Width, ClientSize.Height);
-            PerformLayout();
-            chromium.IsBrowserInitializedChanged += OnLoad;
-            chromium.LoadingStateChanged += SendDataWhenLoad;
-
             {
                 string[] temp;
                 if (UserSettings.fontFamilySettings.TryGetValue(Util.TrimLanguageCode(Program.epub.language), out temp))
@@ -47,6 +40,12 @@ namespace AeroEpubViewer
                     chromium.BrowserSettings.SansSerifFontFamily = temp[2];
                 }
             }
+            Controls.Add(chromium);
+            chromium.Dock = DockStyle.Fill;
+            chromium.Bounds = new Rectangle(0, 0, ClientSize.Width, ClientSize.Height);
+            PerformLayout();
+            chromium.IsBrowserInitializedChanged += OnLoad;
+            chromium.LoadingStateChanged += SendDataWhenLoad;
 
             ResizeEnd += (e, arg) =>
             {
