@@ -34,3 +34,6 @@ using System.Runtime.InteropServices;
 // [assembly: AssemblyVersion("1.0.*")]
 [assembly: AssemblyVersion("0.7.9.0")]
 [assembly: AssemblyFileVersion("0.7.9.0")]
+
+// GenerateAssemblyInfo 關閉時需自行宣告支援平台，否則會出現 CA1416 警告。
+[assembly: System.Runtime.Versioning.SupportedOSPlatform("windows7.0")]
