@@ -30,7 +30,7 @@ if (-not (Test-Path -LiteralPath $msbuild)) {
 }
 
 Write-Host "Building $Configuration|$Platform ..."
-& $msbuild $solution "/p:Platform=$Platform" "/p:Configuration=$Configuration" /v:m
+& $msbuild $solution /restore "/p:Platform=$Platform" "/p:Configuration=$Configuration" /v:m
 if ($LASTEXITCODE -ne 0) {
     throw "Build failed with exit code $LASTEXITCODE."
 }

@@ -10,7 +10,7 @@ if not exist "%MSBUILD%" (
     exit /b 1
 )
 
-"%MSBUILD%" "%~dp0AeroEpubViewer.sln" /p:Platform=x64 /p:Configuration=Release
+"%MSBUILD%" "%~dp0AeroEpubViewer.sln" /restore /p:Platform=x64 /p:Configuration=Release
 set ERR=%ERRORLEVEL%
 if %ERR% neq 0 (
     echo.
