@@ -135,7 +135,7 @@ namespace AeroEpubViewer
                                     if (b.NodeType == XmlNodeType.Text)
                                     {
                                         string t = b.InnerText;
-                                        var i = t.IndexOf(job.Word);
+                                        var i = t.IndexOf(job.Word, StringComparison.Ordinal);
                                         if (i >= 0)
                                             job.Add(new DocRange(b, i, b, i + job.Word.Length, job.CurrentHref));
                                     }

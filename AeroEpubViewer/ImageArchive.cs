@@ -4,6 +4,8 @@ using System.IO;
 using System.Text;
 using AeroEpub;
 using SharpCompress.Archives;
+using SharpCompress.Common;
+using SharpCompress.Readers;
 
 namespace AeroEpubViewer
 {
@@ -35,7 +37,9 @@ namespace AeroEpubViewer
         {
             Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
             var pages = new List<Page>();
-            using (var archive = ArchiveFactory.OpenArchive(path))
+            // .NET 10 的 Encoding.Default 是 UTF-8；沒有 UTF-8 標記的檔名要維持用系統 ANSI 字碼頁解讀。
+            var options = ReaderOptions.ForEncoding(new ArchiveEncoding { Default = Encoding.GetEncoding(0) });
+            using (var archive = ArchiveFactory.OpenArchive(path, options))
             {
                 foreach (var entry in archive.Entries)
                 {
