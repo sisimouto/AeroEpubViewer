@@ -13,8 +13,8 @@ NuGet dependency to its latest version. The way book content loads (custom
 | Target framework | `net481` (.NET Framework 4.8.1 — frozen, final version of .NET Framework) | `net11.0-windows` (.NET 11, current stable) |
 | CefSharp package | `CefSharp.WinForms` 158.0.70 (only ships .NET Framework 4.6.2 assets) | `CefSharp.WinForms.NETCore` 158.0.70 (same version/API, Chromium 158; ships `net6.0-windows7.0` assets, pulls `CefSharp.Common.NETCore`) |
 | SharpCompress | 1.0.0 | 1.0.0 (unchanged — latest release; the upstream project is archived) |
-| System.Resources.Extensions | 10.0.16 | 11.0.1 |
-| System.Configuration.ConfigurationManager | — | 11.0.1 (new; `Properties/Settings.Designer.cs` uses `ApplicationSettingsBase`, which is a NuGet package on modern .NET) |
+| System.Resources.Extensions | 10.0.16 | dropped — the Windows Desktop framework provides it on `net11.0-windows` (referencing the NuGet package triggers NU1510) |
+| System.Configuration.ConfigurationManager | — | dropped — same reason: `Properties/Settings.Designer.cs`'s `ApplicationSettingsBase` comes from the Windows Desktop framework, so no package is needed |
 | classic `<Reference>` list (System, System.Core, System.Web, System.Windows.Forms, PresentationCore, WindowsBase, …) | explicit references | removed — WinForms/WPF come from `UseWindowsForms`/`UseWPF`, the rest are in-box |
 | `App.config` (`supportedRuntime`) | present | removed (not used by modern .NET) |
 | stale `packages.config` (leftover listing CefSharp 86) | present | removed (project was already `PackageReference`) |

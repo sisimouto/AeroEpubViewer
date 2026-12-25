@@ -68,7 +68,7 @@ dotnet build AeroEpubViewer.sln -c Release -p:Platform=x64
 
 The default `dotnet build` (AnyCPU) also works: native CEF binaries stay in the `runtimes\win-{x86,x64,arm64}\native\` sub-folders and are found at startup through a PATH bootstrap in `Program.Main` (`EnablePortableCefRuntimeResolution`). Prefer the platform builds for release zips — they put all CEF binaries next to the exe, which is what `package-release.ps1` ships.
 
-The project targets `net11.0-windows`. Current dependencies: CefSharp.WinForms.NETCore 158.0.70 (Chromium 158), SharpCompress 1.0.0, System.Configuration.ConfigurationManager 11.0.1, System.Resources.Extensions 11.0.1. Book content keeps being served through the custom `aeroepub://` scheme (`AeroEpubSchemeHandlerFactory`), registered as a standard/secure/CORS-enabled scheme.
+The project targets `net11.0-windows`. Current dependencies: CefSharp.WinForms.NETCore 158.0.70 (Chromium 158), SharpCompress 1.0.0, and the per-architecture `chromiumembeddedframework.runtime.win-*` 158.0.7 CEF binaries. Book content keeps being served through the custom `aeroepub://` scheme (`AeroEpubSchemeHandlerFactory`), registered as a standard/secure/CORS-enabled scheme.
 
 ## 开发计划
 

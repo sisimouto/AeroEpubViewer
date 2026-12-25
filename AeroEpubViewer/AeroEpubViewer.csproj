@@ -65,9 +65,10 @@
     <PackageReference Include="chromiumembeddedframework.runtime.win-x64" Version="158.0.7" />
     <PackageReference Include="chromiumembeddedframework.runtime.win-x86" Version="158.0.7" />
     <PackageReference Include="chromiumembeddedframework.runtime.win-arm64" Version="158.0.7" />
-    <!-- Properties/Settings.Designer.cs (ApplicationSettingsBase) needs System.Configuration on modern .NET. -->
-    <PackageReference Include="System.Configuration.ConfigurationManager" Version="11.0.1" />
-    <PackageReference Include="System.Resources.Extensions" Version="11.0.1" />
+    <!-- No PackageReference for System.Configuration.ConfigurationManager / System.Resources.Extensions:
+         on net11.0-windows with UseWindowsForms the Windows Desktop framework already provides both
+         (ApplicationSettingsBase for Properties/Settings.Designer.cs, PreserializedResourceWriter for
+         .resx compilation), and referencing the NuGet packages triggers NU1510. -->
   </ItemGroup>
 
   <!-- Viewer resources are embedded with the names AeroEpubViewer.Res.* and served
