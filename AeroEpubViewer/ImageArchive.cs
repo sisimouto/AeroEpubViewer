@@ -35,7 +35,7 @@ namespace AeroEpubViewer
         {
             Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
             var pages = new List<Page>();
-            using (var archive = ArchiveFactory.Open(path))
+            using (var archive = ArchiveFactory.OpenArchive(path))
             {
                 foreach (var entry in archive.Entries)
                 {
