@@ -5,8 +5,9 @@ using System.IO.Compression;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Encodings.Web;
+using System.Text.Json;
 using System.Threading.Tasks;
-using System.Web.Script.Serialization;
 
 namespace AeroEpubViewer
 {
@@ -35,6 +36,17 @@ namespace AeroEpubViewer
             public int Length;
         }
 
+        static readonly JsonSerializerOptions jsonOutput = new JsonSerializerOptions
+        {
+            // 結果只給 JSON.parse 使用，中日文不必跳脫成 \uXXXX。
+            Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+        };
+        static readonly JsonDocumentOptions jsonInput = new JsonDocumentOptions
+        {
+            AllowTrailingCommas = true,
+            CommentHandling = JsonCommentHandling.Skip,
+            MaxDepth = 256
+        };
         static readonly object sync = new object();
         static readonly List<Entry> entries = new List<Entry>();
         static readonly List<string> styles = new List<string>();
@@ -279,9 +291,6 @@ namespace AeroEpubViewer
 
             try
             {
-                JavaScriptSerializer serializer = new JavaScriptSerializer();
-                serializer.MaxJsonLength = int.MaxValue;
-
                 long offset = 0;
                 using (FileStream dat = new FileStream(datTmp, FileMode.Create, FileAccess.Write, FileShare.None))
                 {
@@ -292,10 +301,11 @@ namespace AeroEpubViewer
                         {
                             try
                             {
-                                Dictionary<string, object> index =
-                                    serializer.DeserializeObject(ReadZipEntry(indexEntry)) as Dictionary<string, object>;
-                                string t = GetString(index, "title");
-                                if (!string.IsNullOrEmpty(t)) title = t;
+                                using (JsonDocument index = JsonDocument.Parse(ReadZipEntry(indexEntry), jsonInput))
+                                {
+                                    string t = GetString(index.RootElement, "title");
+                                    if (!string.IsNullOrEmpty(t)) title = t;
+                                }
                             }
                             catch (Exception) { }
                         }
@@ -311,42 +321,52 @@ namespace AeroEpubViewer
                             string json = ReadZipEntry(bank);
                             if (string.IsNullOrEmpty(json)) continue;
 
-                            object parsed;
-                            try { parsed = serializer.DeserializeObject(json); }
+                            JsonDocument parsed;
+                            try { parsed = JsonDocument.Parse(json, jsonInput); }
                             catch (Exception e)
                             {
                                 Log.log("[Dict] " + bank.FullName + " 解析失敗：" + e.Message);
                                 continue;
                             }
 
-                            object[] bankItems = parsed as object[];
-                            if (bankItems == null) continue;
-
-                            foreach (object item in bankItems)
+                            using (parsed)
                             {
-                                object[] row = item as object[];
-                                if (row == null || row.Length < 6) continue;
+                                if (parsed.RootElement.ValueKind != JsonValueKind.Array) continue;
 
-                                string term = row[0] as string;
-                                if (string.IsNullOrEmpty(term)) continue;
-
-                                string reading = (row[1] as string) ?? "";
-                                string html = RenderGlossary(row[5]);
-                                if (html.Length > MaxHtmlPerEntry)
-                                    html = html.Substring(0, MaxHtmlPerEntry);
-
-                                byte[] bytes = Encoding.UTF8.GetBytes(html);
-                                result.Add(new Entry
+                                foreach (JsonElement row in parsed.RootElement.EnumerateArray())
                                 {
-                                    Term = term,
-                                    Reading = reading,
-                                    Dict = title,
-                                    DataPath = datPath,
-                                    Offset = offset,
-                                    Length = bytes.Length
-                                });
-                                dat.Write(bytes, 0, bytes.Length);
-                                offset += bytes.Length;
+                                    if (row.ValueKind != JsonValueKind.Array || row.GetArrayLength() < 6) continue;
+
+                                    string term, reading, html;
+                                    try
+                                    {
+                                        term = AsString(row[0]);
+                                        if (string.IsNullOrEmpty(term)) continue;
+                                        reading = AsString(row[1]) ?? "";
+                                        html = RenderGlossary(row[5]);
+                                    }
+                                    catch (InvalidOperationException e)
+                                    {
+                                        // 例如不成對的 surrogate：只略過這一筆。
+                                        Log.log("[Dict] " + bank.FullName + " 略過詞條：" + e.Message);
+                                        continue;
+                                    }
+                                    if (html.Length > MaxHtmlPerEntry)
+                                        html = html.Substring(0, MaxHtmlPerEntry);
+
+                                    byte[] bytes = Encoding.UTF8.GetBytes(html);
+                                    result.Add(new Entry
+                                    {
+                                        Term = term,
+                                        Reading = reading,
+                                        Dict = title,
+                                        DataPath = datPath,
+                                        Offset = offset,
+                                        Length = bytes.Length
+                                    });
+                                    dat.Write(bytes, 0, bytes.Length);
+                                    offset += bytes.Length;
+                                }
                             }
                         }
                     }
@@ -634,54 +654,59 @@ namespace AeroEpubViewer
 
         static string Serialize(object value)
         {
-            JavaScriptSerializer serializer = new JavaScriptSerializer();
-            serializer.MaxJsonLength = int.MaxValue;
-            return serializer.Serialize(value);
+            return JsonSerializer.Serialize(value, jsonOutput);
         }
 
         // ---- 釋義 HTML 渲染 ----
 
-        static string RenderGlossary(object glossary)
+        static string RenderGlossary(JsonElement glossary)
         {
             StringBuilder sb = new StringBuilder();
             RenderContent(glossary, sb, 0);
             return sb.ToString();
         }
 
-        static object GetValue(Dictionary<string, object> d, string key)
+        static string AsString(JsonElement value)
         {
-            object value;
-            return d != null && d.TryGetValue(key, out value) ? value : null;
+            return value.ValueKind == JsonValueKind.String ? value.GetString() : null;
         }
 
-        static string GetString(Dictionary<string, object> d, string key)
+        /// <summary>取得物件屬性；不是物件或沒有此屬性時回傳 null。</summary>
+        static JsonElement? GetValue(JsonElement? d, string key)
         {
-            object value = GetValue(d, key);
-            return value == null ? "" : value.ToString();
+            JsonElement value;
+            if (d.HasValue && d.Value.ValueKind == JsonValueKind.Object &&
+                d.Value.TryGetProperty(key, out value) && value.ValueKind != JsonValueKind.Null)
+                return value;
+            return null;
         }
 
-        static void RenderContent(object content, StringBuilder sb, int depth)
+        static string GetString(JsonElement? d, string key)
         {
-            if (content == null || depth > 40) return;
+            JsonElement? value = GetValue(d, key);
+            return value.HasValue ? value.Value.ToString() : "";
+        }
 
-            if (content is string)
-            {
-                sb.Append(Escape((string)content));
-                return;
-            }
+        static void RenderContent(JsonElement? content, StringBuilder sb, int depth)
+        {
+            if (!content.HasValue || depth > 40) return;
+            JsonElement d = content.Value;
 
-            object[] array = content as object[];
-            if (array != null)
+            switch (d.ValueKind)
             {
-                foreach (object item in array) RenderContent(item, sb, depth + 1);
-                return;
-            }
-
-            Dictionary<string, object> d = content as Dictionary<string, object>;
-            if (d == null)
-            {
-                sb.Append(Escape(content.ToString()));
-                return;
+                case JsonValueKind.Null:
+                    return;
+                case JsonValueKind.String:
+                    sb.Append(Escape(d.GetString()));
+                    return;
+                case JsonValueKind.Array:
+                    foreach (JsonElement item in d.EnumerateArray()) RenderContent(item, sb, depth + 1);
+                    return;
+                case JsonValueKind.Object:
+                    break;
+                default:
+                    sb.Append(Escape(d.ToString()));
+                    return;
             }
 
             string type = GetString(d, "type");
@@ -729,8 +754,8 @@ namespace AeroEpubViewer
 
             sb.Append('<').Append(tag);
 
-            Dictionary<string, object> data = GetValue(d, "data") as Dictionary<string, object>;
-            if (data != null)
+            JsonElement? data = GetValue(d, "data");
+            if (data.HasValue)
             {
                 string cls = GetString(data, "class");
                 if (!string.IsNullOrEmpty(cls))

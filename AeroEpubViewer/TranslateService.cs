@@ -2,8 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Net.Http;
 using System.Text;
+using System.Text.Encodings.Web;
+using System.Text.Json;
 using System.Threading.Tasks;
-using System.Web.Script.Serialization;
 
 namespace AeroEpubViewer
 {
@@ -13,6 +14,11 @@ namespace AeroEpubViewer
     /// </summary>
     internal static class TranslateService
     {
+        static readonly JsonSerializerOptions jsonOutput = new JsonSerializerOptions
+        {
+            // 結果只給 JSON.parse 使用，中日文不必跳脫成 \uXXXX。
+            Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+        };
         static readonly HttpClient client = new HttpClient();
         static readonly object sync = new object();
         static readonly Dictionary<string, string> cache = new Dictionary<string, string>();
@@ -99,9 +105,7 @@ namespace AeroEpubViewer
             payload["max_tokens"] = 1024;
             payload["stream"] = false;
 
-            JavaScriptSerializer serializer = new JavaScriptSerializer();
-            serializer.MaxJsonLength = int.MaxValue;
-            string body = serializer.Serialize(payload);
+            string body = JsonSerializer.Serialize(payload, jsonOutput);
 
             // scheme handler 不是 UI 執行緒，但仍用 Task.Run 避免任何同步內容死鎖。
             using (StringContent content = new StringContent(body, Encoding.UTF8, "application/json"))
@@ -112,38 +116,42 @@ namespace AeroEpubViewer
                 if (!response.IsSuccessStatusCode)
                     throw new InvalidOperationException("llama.cpp 回應 " + (int)response.StatusCode + "：" + TrimForMessage(responseText));
 
-                string translated = ParseTranslation(responseText, serializer);
+                string translated = ParseTranslation(responseText);
                 if (string.IsNullOrEmpty(translated))
                     throw new InvalidOperationException("llama.cpp 沒有回傳譯文。");
                 return translated;
             }
         }
 
-        static string ParseTranslation(string json, JavaScriptSerializer serializer)
+        static string ParseTranslation(string json)
         {
-            object rootObject = serializer.DeserializeObject(json);
-            Dictionary<string, object> root = rootObject as Dictionary<string, object>;
-            object[] choices = GetValue(root, "choices") as object[];
-            if (choices == null || choices.Length == 0) return "";
+            using (JsonDocument document = JsonDocument.Parse(json))
+            {
+                JsonElement? choices = GetValue(document.RootElement, "choices");
+                if (!choices.HasValue || choices.Value.ValueKind != JsonValueKind.Array ||
+                    choices.Value.GetArrayLength() == 0) return "";
 
-            Dictionary<string, object> choice = choices[0] as Dictionary<string, object>;
-            Dictionary<string, object> message = GetValue(choice, "message") as Dictionary<string, object>;
-            string content = GetString(message, "content");
-            if (string.IsNullOrEmpty(content))
-                content = GetString(choice, "text");
-            return Clean(content);
+                JsonElement choice = choices.Value[0];
+                string content = GetString(GetValue(choice, "message"), "content");
+                if (string.IsNullOrEmpty(content))
+                    content = GetString(choice, "text");
+                return Clean(content);
+            }
         }
 
-        static object GetValue(Dictionary<string, object> d, string key)
+        static JsonElement? GetValue(JsonElement? d, string key)
         {
-            object value;
-            return d != null && d.TryGetValue(key, out value) ? value : null;
+            JsonElement value;
+            if (d.HasValue && d.Value.ValueKind == JsonValueKind.Object &&
+                d.Value.TryGetProperty(key, out value) && value.ValueKind != JsonValueKind.Null)
+                return value;
+            return null;
         }
 
-        static string GetString(Dictionary<string, object> d, string key)
+        static string GetString(JsonElement? d, string key)
         {
-            object value = GetValue(d, key);
-            return value == null ? "" : value.ToString();
+            JsonElement? value = GetValue(d, key);
+            return value.HasValue ? value.Value.ToString() : "";
         }
 
         static string Clean(string text)
@@ -208,9 +216,7 @@ namespace AeroEpubViewer
             d["text"] = text;
             d["translation"] = translation;
             d["message"] = message;
-            JavaScriptSerializer serializer = new JavaScriptSerializer();
-            serializer.MaxJsonLength = int.MaxValue;
-            return serializer.Serialize(d);
+            return JsonSerializer.Serialize(d, jsonOutput);
         }
     }
 }
